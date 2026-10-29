@@ -47,7 +47,7 @@ const validateVehicleData = (data) => {
 
     //IMEI validation
     if(!data.imei_number) {
-        errors.push('IMEI number is required.');    
+        errors.push('IMEI number is required.');
     }else if (!isValidIMEI(data.imei_number)){
         errors.push('IMEI number must be a 15-digit numeric string.');
     }
@@ -79,8 +79,8 @@ const validateVehicleData = (data) => {
 //Register a new vehicle and link it to an IMEI for tracking
 router.post('/register', async(req, res) => {
     const user_id = req.user.user_id; //Get user ID from the authenticated user
-    const { license_plate, imei_number, make_model, sim_number} = req.body; 
-    
+    const { license_plate, imei_number, make_model, sim_number} = req.body;
+
 //Validation Inputs
     const validation = validateVehicleData({ imei_number, license_plate, make_model, sim_number });
 
@@ -93,13 +93,13 @@ try {
     const normalizedPlate = String(license_plate || '').toUpperCase().trim();
     const normalizedIMEI = String(imei_number || '').trim();
     const normalizedMakeModel = make_model ? String(make_model).trim() : null;
-    
+
     // Check if it's a number/string, then stringify it before trimming
     const normalizedSIM = sim_number ? String(sim_number).trim() : null;
 
     // 1. check if IMEI already exists
-    const [existingIMEI] = await db.query(
-        'SELECT vehicle_id FROM vehicles WHERE imei_number = ?',
+    const { rows: existingIMEI } = await db.query(
+        'SELECT vehicle_id FROM vehicles WHERE imei_number = $1',
         [normalizedIMEI]
     );
 
@@ -110,20 +110,20 @@ try {
     // 2. Insert new vehicle
     const insertQuery = `
         INSERT INTO vehicles (user_id, imei_number, license_plate, make_model, sim_number, created_at)
-        VALUES (?, ?, ?, ?, ?, NOW())
+        VALUES ($1, $2, $3, $4, $5, NOW()) RETURNING vehicle_id
     `;
 
-    const [result] = await db.query(insertQuery, [
-        user_id, 
-        normalizedIMEI, 
-        normalizedPlate, 
-        normalizedMakeModel, 
+    const { rows: result } = await db.query(insertQuery, [
+        user_id,
+        normalizedIMEI,
+        normalizedPlate,
+        normalizedMakeModel,
         normalizedSIM
     ]);
 
     res.status(201).json({
         message: 'Vehicle registered successfully.',
-        vehicle_id: result.insertId,
+        vehicle_id: result[0].vehicle_id,
         data: {
             license_plate: normalizedPlate,
             imei_number: normalizedIMEI,
@@ -136,7 +136,7 @@ try {
 
 
 }catch (error){
-    if(error.code === 'ER_DUP_ENTRY'){
+    if(error.code === '23505'){
         return res.status(409).json({error: 'IMEI or License plate is Allready registered.'});
     }
 
@@ -144,7 +144,7 @@ try {
     res.status(500).json({error: 'Failed to Register Vehicle due to an internal error. Please try again later.'})
 
 }
-    
+
 });
 //get the vehicle information to the header of the each vehicle and also history
 router.get("/:id",vehicleController.getVehicleById);

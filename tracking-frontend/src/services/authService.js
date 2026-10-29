@@ -1,3 +1,4 @@
+import { SERVER_URL } from "@/src/config/api";
 // // D:\Project\Tracker_app\gps-mobile-app\src\services\authService.js
 
 // // IMPORTANT: Replace this with the IP address of the machine running your Node.js server.
@@ -43,7 +44,7 @@
 //             headers: {
 //                 'Content-Type': 'application/json',
 //             },
-//             body: JSON.stringify({ name, email, password, phone }),
+//             body: JSON.stringify({ name, email, password, phone_number: phone }),
 //         });
 
 //         const data = await response.json();
@@ -66,7 +67,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 // ⚠️ IMPORTANT: Verify this URL matches your Node.js server's IP and port.
 // const API_BASE_URL = 'http://172.20.10.3:5000/api/auth';
-const API_BASE_URL = "http://172.20.10.3:5000/api/auth"; // Using your provided URL
+const API_BASE_URL = `${SERVER_URL}/api/auth`; // Using your provided URL
 const TOKEN_KEY = "authToken"; // Key for AsyncStorage
 
 // -------------------------------------------------------------
@@ -95,9 +96,18 @@ export const getAuthToken = async () => {
 // Clears the token on logout
 export const clearAuthToken = async () => {
   try {
-    await AsyncStorage.removeItem(TOKEN_KEY);
+    const token = await AsyncStorage.getItem(TOKEN_KEY);
+    const pushToken = await AsyncStorage.getItem('expoPushToken');
+    if (token && pushToken) {
+      await fetch(`${SERVER_URL}/api/users/push-token`, {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ expoPushToken: pushToken }), signal: AbortSignal.timeout(5000),
+      });
+    }
   } catch (error) {
-    console.error("AsyncStorage Error: Could not clear token", error);
+    console.warn('Device notification cleanup deferred:', error.message);
+  } finally {
+    await AsyncStorage.multiRemove([TOKEN_KEY, 'expoPushToken']);
   }
 };
 
@@ -147,7 +157,7 @@ export const register = async (name, email, password, phone) => {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ name, email, password, phone }),
+      body: JSON.stringify({ name, email, password, phone_number: phone }),
     });
 
     const data = await response.json();

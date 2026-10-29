@@ -1,20 +1,25 @@
+import { Text } from "@/src/theme/ThemedControls";
+import { useThemedStyles, type ThemeColors } from "@/src/theme/ThemeProvider";
+import { resolveImageUrl } from "@/src/config/api";
 // components/CustomDrawerContent.js
 import React from 'react';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
-import { DrawerContentScrollView, DrawerItemList } from '@react-navigation/drawer';
+import { View, StyleSheet, Image, TouchableOpacity } from "react-native";
+import { DrawerContentScrollView, DrawerItemList } from 'expo-router/drawer';
 import { clearAuthToken } from '@/src/services/authService';
 import { useUser } from '@/src/context/UserContext';
 
 
 
 export default function CustomDrawerContent(props:any) {
+  const styles = useThemedStyles(createStyles);
+
   const { user } = useUser();
 
 
-   const profileImageUrl = user?.profile_image 
-    ? `http://172.20.10.3:5000${user.profile_image}?t=${new Date().getTime()}`
+   const profileImageUrl = user?.profile_image
+    ? resolveImageUrl(user.profile_image)
     : 'https://i.pravatar.cc/150?img=12';
       //const isDrawerOpen = useDrawerStatus() === 'open';
 //const isDrawerOpen = useDrawerStatus() === 'open';
@@ -56,7 +61,7 @@ export default function CustomDrawerContent(props:any) {
 //                     setImage(fullImageUrl);
 //                 }
 //             }
-//         } catch (error) {   
+//         } catch (error) {
 //             Alert.alert("Error", "Failed to load user data.");
 //         }
 
@@ -74,22 +79,22 @@ export default function CustomDrawerContent(props:any) {
     <View style={styles.container}>
 
      {/* ---- profile Section ----- */}
-    
+
       <View style={styles.profileContainer}>
       <Image
         key={user?.profile_image}
         source={{uri: profileImageUrl}}
         style={styles.profileImage}
         />
-      
+
         <Text style={styles.profileName}>{user?.name} </Text>
         <Text style={styles.profileEmail}>User : {user?.email} </Text>
       </View>
-      
+
           {/* The standard list of links defined in app/(app)/_layout.js */}
           <DrawerContentScrollView {...props}>
             <DrawerItemList {...props} />
-        
+
         </DrawerContentScrollView>
 
             {/* ----- Logout Button ----- */}
@@ -106,26 +111,26 @@ export default function CustomDrawerContent(props:any) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
    },
   profileContainer: {
     marginTop:30,
     paddingVertical: 30,
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#e6e6e6',
+    borderBottomColor: colors.border,
     marginBottom: -10,
   },
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#3f51b5',
+    color: colors.primary,
   },
   headerSubtitle: {
     fontSize: 14,
-    color: '#666',
+    color: colors.muted,
     marginTop: 5,
   },
   profileImage: {
@@ -137,17 +142,17 @@ const styles = StyleSheet.create({
   profileName: {
     fontSize: 19,
     fontWeight: '600',
-    color:'#333'
+    color:colors.text
   },
   profileEmail: {
     fontSize: 13,
-    color: '#666',
+    color: colors.muted,
     marginTop: 3,
   },
    /* Footer */
   footer: {
     borderTopWidth: 1,
-    borderTopColor: '#e6e6e6',
+    borderTopColor: colors.border,
     padding: 20,
   },
   logoutRow: {
@@ -164,7 +169,7 @@ const styles = StyleSheet.create({
   versionText: {
     textAlign: 'center',
     fontSize: 12,
-    color: '#999',
+    color: colors.muted,
     marginTop: 20,
   },
 });

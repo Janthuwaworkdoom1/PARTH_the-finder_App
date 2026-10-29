@@ -1,18 +1,15 @@
+import { Text, TextInput } from "@/src/theme/ThemedControls";
+import { useAppTheme, useThemedStyles, type ThemeColors } from "@/src/theme/ThemeProvider";
 import React, { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  StyleSheet, 
-  Alert, 
-  ActivityIndicator 
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from "react-native";
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {requestPasswordReset} from '@/src/services/authService';
 
 export default function ForgotPassword() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useAppTheme();
+
     const [email, setEmail] = useState('');
     const [loading, setLoading] = useState(false);
     const [submitted, setSubmitted] = useState(false);
@@ -27,9 +24,9 @@ export default function ForgotPassword() {
         try {
             // Replace this with your actual API call: await requestPasswordReset(email);
             await requestPasswordReset(email);
-            
-            
-            
+
+
+
             setSubmitted(true);
         } catch (err) {
             Alert.alert("Error", (err as Error).message);
@@ -48,12 +45,12 @@ export default function ForgotPassword() {
                     <Text style={styles.title}>Check Your Email</Text>
                     <Text style={styles.subtitle}>
                         We have sent password recovery instructions to: {"\n"}
-                        <Text style={{fontWeight: 'bold', color: '#333'}}>{email}</Text>
+                        <Text style={{fontWeight: 'bold', color: colors.text}}>{email}</Text>
                     </Text>
                 </View>
 
-                <TouchableOpacity 
-                    style={styles.loginButton} 
+                <TouchableOpacity
+                    style={styles.loginButton}
                     onPress={() => router.back()}
                 >
                     <Text style={styles.loginButtonText}>Back to Login</Text>
@@ -70,7 +67,7 @@ export default function ForgotPassword() {
             </TouchableOpacity> */}
 
             <View style={styles.header}>
-                <Ionicons name="lock-open-outline" size={60} color="#3f51b5" />
+                <Ionicons name="lock-open-outline" size={60} color={colors.primary} />
                 <Text style={styles.title}>Forgot Password?</Text>
                 <Text style={styles.subtitle}>
                     Enter your email address and we will send you instructions to reset your password.
@@ -79,12 +76,12 @@ export default function ForgotPassword() {
 
             {/* Email Input */}
             <View style={styles.inputContainer}>
-                <Ionicons name="mail-outline" size={20} color="#888" style={styles.inputIcon} />
+                <Ionicons name="mail-outline" size={20} color={colors.muted} style={styles.inputIcon} />
                 <TextInput
                     style={styles.input}
                     placeholder="Email Address"
                     keyboardType="email-address"
-                    placeholderTextColor="#888"
+                    placeholderTextColor={colors.muted}
                     autoCapitalize="none"
                     value={email}
                     onChangeText={setEmail}
@@ -92,9 +89,9 @@ export default function ForgotPassword() {
             </View>
 
             {/* Reset Button */}
-            <TouchableOpacity 
-                style={[styles.loginButton, loading && { opacity: 0.7 }]} 
-                onPress={handleResetRequest} 
+            <TouchableOpacity
+                style={[styles.loginButton, loading && { opacity: 0.7 }]}
+                onPress={handleResetRequest}
                 disabled={loading}
             >
                 {loading ? (
@@ -104,8 +101,8 @@ export default function ForgotPassword() {
                 )}
             </TouchableOpacity>
 
-            <TouchableOpacity 
-                style={styles.footer} 
+            <TouchableOpacity
+                style={styles.footer}
                 onPress={() => router.back()}
             >
                 <Text style={styles.footerText}>Remember password? </Text>
@@ -115,12 +112,12 @@ export default function ForgotPassword() {
     );
 }
 
-const styles = StyleSheet.create({
-    container: { 
-        flex: 1, 
-        justifyContent: 'center', 
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+    container: {
+        flex: 1,
+        justifyContent: 'center',
         padding: 30,
-        backgroundColor: '#f9f9f9' 
+        backgroundColor: colors.background
     },
     backButton: {
         position: 'absolute',
@@ -141,15 +138,15 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginBottom: 20,
     },
-    title: { 
-        fontSize: 26, 
-        fontWeight: 'bold', 
-        color: '#333',
+    title: {
+        fontSize: 26,
+        fontWeight: 'bold',
+        color: colors.text,
         marginTop: 10
     },
     subtitle: {
         fontSize: 15,
-        color: '#666',
+        color: colors.muted,
         marginTop: 10,
         textAlign: 'center',
         lineHeight: 22,
@@ -157,9 +154,9 @@ const styles = StyleSheet.create({
     inputContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#fff',
+        backgroundColor: colors.surface,
         borderWidth: 1,
-        borderColor: '#ddd',
+        borderColor: colors.border,
         borderRadius: 12,
         marginBottom: 25,
         paddingHorizontal: 15,
@@ -170,11 +167,11 @@ const styles = StyleSheet.create({
     },
     input: {
         flex: 1,
-        color: '#000',
+        color: colors.text,
         fontSize: 16,
     },
     loginButton: {
-        backgroundColor: '#3f51b5',
+        backgroundColor: colors.primaryButton,
         height: 55,
         borderRadius: 12,
         justifyContent: 'center',
@@ -196,11 +193,11 @@ const styles = StyleSheet.create({
         marginTop: 30,
     },
     footerText: {
-        color: '#666',
+        color: colors.muted,
         fontSize: 14,
     },
     loginText: {
-        color: '#3f51b5',
+        color: colors.primary,
         fontWeight: 'bold',
         fontSize: 14,
     },

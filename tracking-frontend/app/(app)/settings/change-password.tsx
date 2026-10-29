@@ -1,18 +1,15 @@
+import { Text, TextInput } from "@/src/theme/ThemedControls";
+import { useAppTheme, useThemedStyles, type ThemeColors } from "@/src/theme/ThemeProvider";
 import React, { useState } from 'react';
-import {
-    View,
-    Text,
-    StyleSheet,
-    TextInput,
-    TouchableOpacity,
-    Alert,
-    ActivityIndicator
-} from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { changePassword } from '@/src/services/userService';
 
 export default function ChangePasswordScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useAppTheme();
+
     const [oldPassword, setOldPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -97,7 +94,7 @@ export default function ChangePasswordScreen() {
                     <Ionicons
                         name={oldVisible ? 'eye-off-outline' : 'eye-outline'}
                         size={22}
-                        color="#666"
+                        color={colors.muted}
                     />
                 </TouchableOpacity>
             </View>
@@ -116,7 +113,7 @@ export default function ChangePasswordScreen() {
                     <Ionicons
                         name={newVisible ? 'eye-off-outline' : 'eye-outline'}
                         size={22}
-                        color="#666"
+                        color={colors.muted}
                     />
                 </TouchableOpacity>
             </View>
@@ -155,7 +152,7 @@ export default function ChangePasswordScreen() {
                     <Ionicons
                         name={confirmVisible ? 'eye-off-outline' : 'eye-outline'}
                         size={22}
-                        color="#666"
+                        color={colors.muted}
                     />
                 </TouchableOpacity>
             </View>
@@ -180,23 +177,23 @@ export default function ChangePasswordScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: {
         flex: 1,
         padding: 20,
-        backgroundColor: '#fff'
+        backgroundColor: colors.surface
     },
     label: {
         fontSize: 14,
-        color: '#666',
+        color: colors.muted,
         marginBottom: 8
     },
     passwordContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#f9f9f9',
+        backgroundColor: colors.background,
         borderWidth: 1,
-        borderColor: '#eee',
+        borderColor: colors.border,
         borderRadius: 8,
         paddingHorizontal: 12,
         marginBottom: 10
@@ -205,7 +202,7 @@ const styles = StyleSheet.create({
         flex: 1,
         paddingVertical: 12,
         fontSize: 16,
-        color: '#333'
+        color: colors.text
     },
     strengthWrapper: {
         marginBottom: 20,
@@ -213,7 +210,7 @@ const styles = StyleSheet.create({
     },
     strengthBarBackground: {
         height: 4,
-        backgroundColor: '#E0E0E0',
+        backgroundColor: colors.surfaceAlt,
         borderRadius: 2,
         width: '100%'
     },
@@ -228,7 +225,7 @@ const styles = StyleSheet.create({
         textAlign: 'right'
     },
     button: {
-        backgroundColor: '#3f51b5',
+        backgroundColor: colors.primaryButton,
         padding: 15,
         borderRadius: 10,
         alignItems: 'center',

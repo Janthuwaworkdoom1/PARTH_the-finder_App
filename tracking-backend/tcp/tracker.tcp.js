@@ -2,7 +2,7 @@
 require('dotenv').config();
 const net = require('net');
 const db = require('../config/db');
-const { emitLiveUpdate, emitAlert } = require('../socket.manager');
+const { emitLiveUpdate } = require('../socket.manager');
 const { processAlert } = require('../services/alertProcessor');
 
 const TCP_PORT = process.env.TCP_PORT || 5000;
@@ -20,11 +20,11 @@ const PROTOCOL = {
     // Packet delimiters - adjust based on your device
     START_MARKER: Buffer.from([0x78, 0x78]),  // Example: GT06
     END_MARKER: Buffer.from([0x0D, 0x0A]),    // \r\n
-    
+
     // Response codes
     ACK: Buffer.from([0x01]),
     NACK: Buffer.from([0x00]),
-    
+
     // Packet types
     TYPES: {
         LOGIN: 'LOGIN',
@@ -99,7 +99,7 @@ const validateGpsData = (data) => {
 // ===========================================
 
 const trackerTCPServer = net.createServer((socket) => {
-    
+
     // -------------------------------------------
     // Connection State (Persists for socket life)
     // -------------------------------------------
@@ -108,16 +108,16 @@ const trackerTCPServer = net.createServer((socket) => {
         imei: null,
         vehicleId: null,
         userId: null,
-        
+
         // IMPORTANT: Buffer for incomplete packets
         buffer: Buffer.alloc(0),
-        
+
         // Statistics
         connectedAt: new Date(),
         lastPacketAt: null,
         packetsReceived: 0,
         batchPacketsReceived: 0,  // Track bulk data packets
-        
+
         // Reconnection tracking
         isReconnection: false,
         previousDisconnectTime: null
@@ -203,20 +203,20 @@ async function extractAndProcessPackets(socket, state) {
             // No complete packet found
             // Keep remaining data in buffer for next data event
             continueProcessing = false;
-            
+
             if (state.buffer.length > 0) {
                 console.log(`[TCP] Incomplete packet (${state.buffer.length} bytes) from ${state.imei || 'unknown'}, waiting for more data...`);
             }
         } else {
             // Complete packet found
             const { packet, remaining } = extractionResult;
-            
+
             // Update buffer to remaining data
             state.buffer = remaining;
-            
+
             // Process this packet
             await processSinglePacket(socket, state, packet);
-            
+
             packetsProcessed++;
             state.packetsReceived++;
         }
@@ -318,7 +318,7 @@ function extractByLength(buffer) {
  */
 function extractByMarkers(buffer, startMarker, endMarker) {
     const startIndex = findBufferIndex(buffer, startMarker);
-    
+
     if (startIndex === -1) {
         return { found: false, packet: null, remaining: buffer };
     }
@@ -456,10 +456,10 @@ async function handleLoginPacket(socket, state, packet) {
         }
 
         // Check database
-        const [rows] = await db.query(
-            `SELECT vehicle_id, user_id, is_active 
-             FROM vehicles 
-             WHERE imei_number = ? AND is_deleted = FALSE`,
+        const { rows } = await db.query(
+            `SELECT vehicle_id, user_id, is_active
+             FROM vehicles
+             WHERE imei_number = $1 AND is_deleted = FALSE`,
             [imei]
         );
 
@@ -482,17 +482,17 @@ async function handleLoginPacket(socket, state, packet) {
             const oldClient = activeClients.get(imei);
             state.isReconnection = true;
             state.previousDisconnectTime = oldClient.lastPacketAt;
-            
+
             console.log(`[TCP] Reconnection detected for ${imei}. Previous session ended at ${oldClient.lastPacketAt}`);
-            
+
             // Close old socket
             oldClient.socket.destroy();
             activeClients.delete(imei);
         }
 
         // Check if device was offline (from database)
-        const [statusRows] = await db.query(
-            `SELECT online, last_fix FROM vehicle_status WHERE vehicle_id = ?`,
+        const { rows: statusRows } = await db.query(
+            `SELECT online, last_fix FROM vehicle_status WHERE vehicle_id = $1`,
             [vehicle.vehicle_id]
         );
 
@@ -574,7 +574,7 @@ async function handleGpsPacket(socket, state, packet) {
                 updatedAt: new Date()
             };
         }
-        
+
 
         if (isHistorical) {
             console.log(`[TCP] Historical GPS: ${state.imei} | Time: ${gpsData.timestamp}`);
@@ -675,10 +675,10 @@ function parseGpsBatchData(packet, imei) {
         // Method 2: Multiple lines (each line = one record)
         // Example: lat,lng,speed,time\nlat,lng,speed,time\n...
         const lines = dataString.split('\n').filter(line => line.trim().length > 0);
-        
+
         for (const line of lines) {
             const parts = line.split(',');
-            
+
             if (parts.length >= 4) {
                 records.push({
                     imei,
@@ -716,7 +716,7 @@ function parseGpsBatchData(packet, imei) {
  */
 function parseBinaryBatch(packet, imei) {
     const records = [];
-    
+
     try {
         // Example: Each record is 20 bytes
         const RECORD_SIZE = 20;
@@ -777,9 +777,9 @@ async function handleHeartbeatPacket(socket, state, packet) {
 
     try {
         await db.query(
-            `UPDATE vehicle_status 
-             SET online = TRUE, updated_at = NOW() 
-             WHERE vehicle_id = ?`,
+            `UPDATE vehicle_status
+             SET online = TRUE, updated_at = NOW()
+             WHERE vehicle_id = $1`,
             [state.vehicleId]
         );
 
@@ -807,9 +807,9 @@ async function handleHeartbeatPacket(socket, state, packet) {
 //         // Store alarm with GPS data if available
 //         await processAlert(state.userId, state.vehicleId, alarmType, gpsData?.latitude || null, gpsData?.longitude || null);
 //         // await db.query(
-//         //     `INSERT INTO alerts 
+//         //     `INSERT INTO alerts
 //         //      (vehicle_id, user_id, alert_type, message, lat, lng, created_at)
-//         //      VALUES (?, ?, ?, ?, ?, ?, NOW())`,
+//         //      VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
 //         //     [
 //         //         state.vehicleId,
 //         //         state.userId,
@@ -907,7 +907,31 @@ function parseImeiFromPacket(packet) {
 function parseGpsData(packet, imei) {
     try {
         const dataString = packet.toString('ascii');
-        const parts = dataString.split(',');
+        const parts = dataString.trim().split(',').map(part => part.trim());
+
+        // Explicit simulator/ASCII GPS format: gps,lat,lng,speed,acc on,fuel:75.
+        // Read fields by position: latitude must never become the speed.
+        if (parts[0].toLowerCase() === 'gps' && parts.length >= 4) {
+            const directional = /^[NS]$/i.test(parts[2]);
+            const longitudeIndex = directional ? 3 : 2;
+            let latitude = Number(parts[1]);
+            let longitude = Number(parts[longitudeIndex]);
+            if (directional) {
+                const latitudeDirection = parts[2].toUpperCase();
+                const longitudeDirection = parts[4]?.toUpperCase();
+                if (!/^[EW]$/.test(longitudeDirection || '')) return null;
+                latitude = Math.abs(latitude) > 90 ? parseCoordinate(Math.abs(latitude), latitudeDirection)
+                    : Math.abs(latitude) * (latitudeDirection === 'S' ? -1 : 1);
+                longitude = Math.abs(longitude) > 180 ? parseCoordinate(Math.abs(longitude), longitudeDirection)
+                    : Math.abs(longitude) * (longitudeDirection === 'W' ? -1 : 1);
+            }
+            const speed = Number(parts[directional ? 5 : 3]);
+            const headingToken = parts.find(part => /^heading:/i.test(part));
+            const heading = headingToken ? Number(headingToken.split(':')[1]) : 0;
+            if (!isValidCoordinates(latitude, longitude) || !isValidSpeed(speed) || !Number.isFinite(heading)) return null;
+            return { imei, latitude, longitude, speed, heading,
+                ignition: detectIgnition(dataString), fuel: parseFuel(dataString), timestamp: new Date() };
+        }
 
         if (parts.length >= 6) {
             // Try to find coordinates
@@ -930,7 +954,7 @@ function parseGpsData(packet, imei) {
                         longitude = parseCoordinate(value, direction);
                     }
                 }
-                
+
                 // Decimal coordinate
                 if (!isNaN(value) && value >= -90 && value <= 90 && latitude === 0) {
                     latitude = value;
@@ -1027,11 +1051,11 @@ function parseFuel(dataString) {
 }
 
 function parseAlarmType(packet) {
-    const dataString = packet.toString('ascii').toLowerCase();
+    const dataString = packet.toString('ascii').toLowerCase().replace(/[_-]+/g, ' ');
 
     if (dataString.includes('sos')) return 'SOS';
     if (dataString.includes('overspeed')) return 'OVERSPEED';
-    if (dataString.includes('geofence')) return 'GEOFENCE';
+    if (dataString.includes('geofence') || dataString.includes('geo fence')) return 'GEOFENCE_EXIT';
     if (dataString.includes('low battery')) return 'LOW_BATTERY';
     if (dataString.includes('power cut')) return 'POWER_CUT';
     if (dataString.includes('vibration')) return 'VIBRATION';
@@ -1048,10 +1072,10 @@ function parseAlarmType(packet) {
  */
 function isHistoricalData(timestamp) {
     if (!timestamp || !(timestamp instanceof Date)) return false;
-    
+
     const now = new Date();
     const diff = now.getTime() - timestamp.getTime();
-    
+
     // Data older than 1 minute is considered historical
     return diff > 60000;
 }
@@ -1066,29 +1090,29 @@ async function storeGpsData(data, state, isHistorical = false) {
     try {
         // Always insert into historical log
         await db.query(
-            `INSERT INTO gps_logs 
+            `INSERT INTO gps_logs
              (vehicle_id, lat, lng, speed, heading, ignition_status, fuel, recorded_at, is_historical)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [vehicleId, latitude, longitude, speed || 0, heading || 0, ignition, fuel, timestamp, isHistorical]
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            [vehicleId, latitude, longitude, speed || 0, heading || 0, ignition == null ? null : Boolean(ignition), fuel ?? null, timestamp, Boolean(isHistorical)]
         );
 
         // Only update real-time status if data is live (not historical)
         if (!isHistorical) {
             await db.query(
-                `INSERT INTO vehicle_status 
+                `INSERT INTO vehicle_status
                  (vehicle_id, lat, lng, speed, heading, ignition_status, fuel, last_fix, online)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, TRUE)
-                 ON DUPLICATE KEY UPDATE 
-                    lat = VALUES(lat),
-                    lng = VALUES(lng),
-                    speed = VALUES(speed),
-                    heading = VALUES(heading),
-                    ignition_status = VALUES(ignition_status),
-                    fuel = VALUES(fuel),
-                    last_fix = VALUES(last_fix),
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE)
+                 ON CONFLICT (vehicle_id) DO UPDATE SET
+                    lat = EXCLUDED.lat,
+                    lng = EXCLUDED.lng,
+                    speed = EXCLUDED.speed,
+                    heading = EXCLUDED.heading,
+                    ignition_status = EXCLUDED.ignition_status,
+                    fuel = EXCLUDED.fuel,
+                    last_fix = EXCLUDED.last_fix,
                     online = TRUE,
                     updated_at = NOW()`,
-                [vehicleId, latitude, longitude, speed || 0, heading || 0, ignition, fuel, timestamp]
+                [vehicleId, latitude, longitude, speed || 0, heading || 0, ignition == null ? null : Boolean(ignition), fuel ?? null, timestamp]
             );
 
             // Check alerts only for live data
@@ -1114,11 +1138,11 @@ async function checkAlerts(data, state) {
         // Overspeed alert
         const SPEED_LIMIT = 120;
         if (speed && speed > SPEED_LIMIT) {
-            await db.query(
-                `INSERT INTO alerts (vehicle_id, user_id, alert_type, message, created_at)
-                 VALUES (?, ?, 'OVERSPEED', ?, NOW())`,
-                [vehicleId, userId, `Speed: ${speed} km/h`]
-            );
+            // Alert history, per-user live event and remote push share one pipeline.
+            if (!state.lastOverspeedAlertAt || Date.now() - state.lastOverspeedAlertAt > 60000) {
+                state.lastOverspeedAlertAt = Date.now();
+                await processAlert(userId, vehicleId, 'OVERSPEED', data.latitude, data.longitude);
+            }
             console.log(`[ALERT] Overspeed: ${imei} | ${speed} km/h`);
         }
 
@@ -1146,10 +1170,10 @@ function sendResponse(socket, type, message = '') {
 async function updateOnlineStatus(vehicleId, isOnline) {
     try {
         await db.query(
-            `UPDATE vehicle_status 
-             SET online = ?, updated_at = NOW() 
-             WHERE vehicle_id = ?`,
-            [isOnline, vehicleId]
+            `UPDATE vehicle_status
+             SET online = $1, updated_at = NOW()
+             WHERE vehicle_id = $2`,
+            [Boolean(isOnline), vehicleId]
         );
     } catch (error) {
         console.error('[TCP] Update online status error:', error.message);
@@ -1172,9 +1196,9 @@ async function handleDisconnection(state, hadError) {
 
         // Store disconnect time for reconnection detection
         await db.query(
-            `UPDATE vehicle_status 
-             SET online = FALSE, last_disconnect = NOW() 
-             WHERE vehicle_id = ?`,
+            `UPDATE vehicle_status
+             SET online = FALSE, last_disconnect = NOW()
+             WHERE vehicle_id = $1`,
             [state.vehicleId]
         );
 

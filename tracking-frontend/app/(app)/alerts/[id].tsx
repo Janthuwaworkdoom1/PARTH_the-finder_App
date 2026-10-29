@@ -1,4 +1,5 @@
-import { View, Text, ActivityIndicator } from "react-native";
+import { Text } from "@/src/theme/ThemedControls";
+import { View, ActivityIndicator } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { getAlerts } from "@/src/services/dataService";

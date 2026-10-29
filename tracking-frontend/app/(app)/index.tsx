@@ -1,11 +1,13 @@
+import { Text } from "@/src/theme/ThemedControls";
+import { useAppTheme, useThemedStyles, type ThemeColors } from "@/src/theme/ThemeProvider";
 // app/(app)/index.tsx - The main Home Screen/Dashboard
 
 import React, { useState ,useCallback} from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from "react-native";
 import { router,useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 // NOTE: You will need to create this service file later to talk to your Node.js API
-import { getRegisteredVehicles } from '../../src/services/dataService'; 
+import { getRegisteredVehicles } from '../../src/services/dataService';
 
 
 // --- TYPE DEFINITIONS ---
@@ -18,6 +20,9 @@ interface Vehicle {
 
 
 export default function AppHome() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useAppTheme();
+
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [loading, setLoading] = useState(true);
     useFocusEffect(
@@ -25,7 +30,7 @@ export default function AppHome() {
             const loadVehicles = async () => {
                 setLoading(true);
                 try {
-                    const userVehicles = await getRegisteredVehicles(); 
+                    const userVehicles = await getRegisteredVehicles();
                     setVehicles(userVehicles);
                 } catch (error) {
                     console.error("Failed to load user vehicles:", error);
@@ -35,9 +40,9 @@ export default function AppHome() {
             };
 
             loadVehicles();
-            
+
             // Optional: return a cleanup function if needed
-            return () => {}; 
+            return () => {};
         }, [])
     );
     // 🚀 Determine if the user has any vehicles
@@ -46,15 +51,15 @@ export default function AppHome() {
     if (loading) {
         return (
             <View style={styles.centerContainer}>
-                <ActivityIndicator size="large" color="#3f51b5" />
+                <ActivityIndicator size="large" color={colors.primary} />
                 <Text style={styles.loadingText}>Loading Dashboard...</Text>
             </View>
         );
     }
-    
+
     return (
         <ScrollView style={styles.container}>
-            
+
             {/* 1. Header/Welcome Area */}
             <View style={styles.header}>
                 <Text style={styles.welcomeText}>Welcome Back, User!</Text>
@@ -64,13 +69,13 @@ export default function AppHome() {
             <View style={styles.cardRow}>
                 <TouchableOpacity
                     style={styles.statusCard}
-                    onPress={() => router.push('/(app)/register-vehicle')}  
+                    onPress={() => router.push('/(app)/register-vehicle')}
                 >
-                    <Ionicons name="add-sharp" size={30} color="#3f51b5" />
+                    <Ionicons name="add-sharp" size={30} color={colors.primary} />
                     <Text style={styles.cardTitle}>Vehicle Registration</Text>
                 </TouchableOpacity>
             </View>
-            
+
             {/* ------------------------------------------------------------- */}
             {/* 🚀 CONDITIONAL DASHBOARD CONTENT */}
             {/* ------------------------------------------------------------- */}
@@ -83,9 +88,9 @@ export default function AppHome() {
                         <TouchableOpacity
                             style={styles.statusCard}
                             // Navigate using the specific vehicle ID
-                            onPress={() => router.push(`/(app)/vehicle/${vehicle.vehicle_id}`)} 
+                            onPress={() => router.push(`/(app)/vehicle/${vehicle.vehicle_id}`)}
                         >
-                            <Ionicons name="car-sport-sharp" size={30} color="#3f51b5" />
+                            <Ionicons name="car-sport-sharp" size={30} color={colors.primary} />
                             <Text style={styles.cardTitle}>Assigned Vehicle</Text>
                             <Text style={styles.cardValue}>{vehicle.license_plate}</Text>
                             <Text style={styles.cardValue}>{vehicle.make_model}</Text>
@@ -95,49 +100,49 @@ export default function AppHome() {
             ) : (
                 // --- NEW USER VIEW: Onboarding Message ---
                 <View style={styles.onboardingContainer}>
-                    <Ionicons name="car-outline" size={80} color="#ccc" />
+                    <Ionicons name="car-outline" size={80} color={colors.muted} />
                     <Text style={styles.onboardingTitle}>No Vehicles Registered Yet</Text>
                     <Text style={styles.onboardingSubtitle}>
                         Your live tracking map and vehicles will appear here after registration.
                     </Text>
                 </View>
             )}
-            
+
 
         </ScrollView>
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f5f5f5',
+        backgroundColor: colors.background,
     },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         padding: 20,
-        backgroundColor: '#fff',
+        backgroundColor: colors.surface,
         borderBottomWidth: 1,
-        borderBottomColor: '#ddd',
+        borderBottomColor: colors.border,
     },
     welcomeText: {
         fontSize: 20,
         fontWeight: '600',
-        color: '#333',
+        color: colors.text,
     },
     // Styles for Loading/Error
-    centerContainer: { 
-        flex: 1, 
-        justifyContent: 'center', 
+    centerContainer: {
+        flex: 1,
+        justifyContent: 'center',
         alignItems: 'center',
         minHeight: 200, // Ensure loading spinner is visible
     },
-    loadingText: { 
-        marginTop: 10, 
-        fontSize: 16, 
-        color: '#666' 
+    loadingText: {
+        marginTop: 10,
+        fontSize: 16,
+        color: colors.muted
     },
     // Styles for Cards/Rows
     cardRow: {
@@ -147,7 +152,7 @@ const styles = StyleSheet.create({
     },
     statusCard: {
         flex: 1,
-        backgroundColor: '#fff',
+        backgroundColor: colors.surface,
         padding: 15,
         borderRadius: 8,
         margin: 5,
@@ -160,35 +165,35 @@ const styles = StyleSheet.create({
     },
     cardTitle: {
         fontSize: 14,
-        color: '#666',
+        color: colors.muted,
         marginBottom: 5,
     },
     cardValue: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#3f51b5',
+        color: colors.primary,
     },
     // Styles for Onboarding View
     onboardingContainer: {
         alignItems: 'center',
         padding: 40,
-        backgroundColor: '#fff',
+        backgroundColor: colors.surface,
         margin: 10,
         borderRadius: 8,
         borderWidth: 1,
-        borderColor: '#eee',
+        borderColor: colors.border,
     },
     onboardingTitle: {
         fontSize: 18,
         fontWeight: 'bold',
         marginTop: 15,
-        color: '#333',
+        color: colors.text,
     },
     onboardingSubtitle: {
         fontSize: 14,
         textAlign: 'center',
         marginTop: 5,
-        color: '#666',
+        color: colors.muted,
     },
     // The following styles were in your previous code but are not currently used in this version:
     // mapContainer: { height: 300, backgroundColor: '#e0e0e0', justifyContent: 'center', alignItems: 'center', margin: 10, borderRadius: 8, borderWidth: 1, borderColor: '#ccc', },

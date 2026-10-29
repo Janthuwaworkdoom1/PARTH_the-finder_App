@@ -1,32 +1,21 @@
+import { Text, TextInput } from "@/src/theme/ThemedControls";
+import { useAppTheme, useThemedStyles, type ThemeColors } from "@/src/theme/ThemeProvider";
+import { API_URL } from "@/src/config/api";
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert } from "react-native";
 import { useLocalSearchParams, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function ResetPassword() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useAppTheme();
+
   // This automatically captures "?token=..." from the email link
-  const { token } = useLocalSearchParams(); 
+  const { token } = useLocalSearchParams();
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-
-  // const handleUpdate = async () => {
-  //   if (password !== confirmPassword) {
-  //     Alert.alert("Error", "Passwords do not match.");
-  //     return;
-  //   }
-    
-  //   try {
-  //     // Call your backend API here
-  //     // await updatePasswordApi(token, password);
-  //     Alert.alert("Success", "Your password has been reset!", [
-  //       { text: "Login", onPress: () => router.replace('/(auth)/Login') }
-  //     ]);
-  //   } catch (err) {
-  //     Alert.alert("Error", "Link may be expired or invalid.");
-  //   }
-  // };
 
 const handleUpdate = async () => {
   if (!token) {
@@ -45,12 +34,14 @@ const handleUpdate = async () => {
   }
 
   try {
-    await fetch("https://YOUR_API/api/users/pass/reset-password", {
+    const response = await fetch(`${API_URL}/auth/reset-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token, password })
     });
 
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || "Password reset failed");
     Alert.alert("Success", "Your password has been reset!", [
       { text: "Login", onPress: () => router.replace('/(auth)/Login') }
     ]);
@@ -77,7 +68,7 @@ const handleUpdate = async () => {
           onChangeText={setPassword}
         />
         <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-          <Ionicons name={showPassword ? "eye-off" : "eye"} size={22} color="#888" />
+          <Ionicons name={showPassword ? "eye-off" : "eye"} size={22} color={colors.muted} />
         </TouchableOpacity>
       </View>
 
@@ -98,15 +89,15 @@ const handleUpdate = async () => {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 30, justifyContent: 'center', backgroundColor: '#fff' },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, padding: 30, justifyContent: 'center', backgroundColor: colors.surface },
   title: { fontSize: 26, fontWeight: 'bold', marginBottom: 5 },
-  subtitle: { fontSize: 14, color: '#666', marginBottom: 30 },
+  subtitle: { fontSize: 14, color: colors.muted, marginBottom: 30 },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 15,
     height: 55,
@@ -114,7 +105,7 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, fontSize: 16 },
   button: {
-    backgroundColor: '#3f51b5',
+    backgroundColor: colors.primaryButton,
     height: 55,
     borderRadius: 12,
     justifyContent: 'center',

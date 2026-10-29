@@ -1,82 +1,27 @@
-// const db = require('../config/db');
-// const fetch = require('node-fetch');
-
-// // Ensure firebase-admin is initialized in your server.js
-// const sendPushNotification = async (userId, payload) => {
-//     try {
-//         // Fetch the user's FCM Token (Stored when they login to the app)
-//         const [rows] = await db.execute("SELECT expo_push_token FROM users WHERE user_id = ?", [userId]);
-//         const fcmToken = rows[0]?.expo_push_token;
-
-//         if (!fcmToken) return console.log(`No Expo push token found for User ${userId}`);
-
-//         const message = {
-//             to: expoToken,
-//             sound: 'default',
-//             title: payload.title,
-//             body: payload.body,
-//             data: payload.data || {},
-//         };
-
-//          // 3. Send to Expo Push API
-//         const response = await fetch(
-//             'https://exp.host/--/api/v2/push/send',
-//             {
-//                 method: 'POST',
-//                 headers: {
-//                     Accept: 'application/json',
-//                     'Content-Type': 'application/json',
-//                 },
-//                 body: JSON.stringify(message),
-//             }
-//         );
-
-//         const result = await response.json();
-//         console.log('📤 Expo Push Result:', result);
-//     } catch (error) {
-//         console.error("Expo Push Error:", error);
-//     }
-// };
-
-// module.exports = { sendPushNotification };
-
-
-
-
-const fetch = require("node-fetch");
-const db = require("../config/db");
+const db = require('../config/db');
 
 async function sendPushNotification(userId, payload) {
-  try {
-    // ✅ Fetch the Expo push token from your DB
-    const [rows] = await db.execute("SELECT expo_push_token FROM users WHERE user_id = ?", [userId]);
-    const expoToken = rows[0]?.expo_push_token;
-
-    if (!expoToken) {
-      console.log(`No Expo token found for user ${userId}`);
-      return;
+  const { rows } = await db.query('SELECT expo_push_token FROM users WHERE user_id = $1', [userId]);
+  const expoToken = rows[0]?.expo_push_token;
+  if (!expoToken) return { status: 'skipped', reason: 'no-token' };
+  const response = await fetch('https://exp.host/--/api/v2/push/send', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(process.env.EXPO_ACCESS_TOKEN ? { Authorization: `Bearer ${process.env.EXPO_ACCESS_TOKEN}` } : {}),
+    },
+    body: JSON.stringify({ to: expoToken, sound: 'default', title: payload.title, body: payload.body, data: payload.data || {}, channelId: 'default', priority: 'high' }),
+    signal: AbortSignal.timeout(10000),
+  });
+  const result = await response.json();
+  const ticket = Array.isArray(result.data) ? result.data[0] : result.data;
+  if (!response.ok || !ticket || ticket.status !== 'ok') {
+    if (ticket?.details?.error === 'DeviceNotRegistered') {
+      await db.query('UPDATE users SET expo_push_token = NULL WHERE user_id = $1 AND expo_push_token = $2', [userId, expoToken]);
     }
-
-    const message = {
-      to: expoToken,
-      title: payload.title,
-      body: payload.body,
-      data: payload.data || {},
-    };
-
-    // Send via Expo push API
-    const response = await fetch("https://exp.host/--/api/v2/push/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(message),
-    });
-
-    const result = await response.json();
-    console.log("Expo push result:", result);
-
-  } catch (error) {
-    console.error("Expo Push Error:", error);
+    throw new Error(ticket?.message || result.errors?.[0]?.message || 'Expo rejected the push notification.');
   }
+  // A ticket means accepted by Expo, not confirmed delivery to the device.
+  return { status: 'accepted', ticketId: ticket.id };
 }
-
 module.exports = { sendPushNotification };

@@ -1,3 +1,5 @@
+import { Text } from "@/src/theme/ThemedControls";
+import { useAppTheme, useThemedStyles, type ThemeColors } from "@/src/theme/ThemeProvider";
 // import { View, Text } from "react-native";
 
 // export default function terms () {
@@ -9,14 +11,17 @@
 // }
 
 import React from "react";
-import { View, Text, StyleSheet, ScrollView } from "react-native";
+import { View, StyleSheet, ScrollView } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 export default function TermsScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useAppTheme();
+
   return (
     <ScrollView style={styles.container}>
       <View style={styles.card}>
-        <Ionicons name="document-text-outline" size={40} color="#3f51b5" />
+        <Ionicons name="document-text-outline" size={40} color={colors.primary} />
         <Text style={styles.title}>Terms & Conditions</Text>
         <Text style={styles.subtitle}>
           Please read these terms carefully before using our service.
@@ -66,15 +71,15 @@ export default function TermsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f9f9f9",
+    backgroundColor: colors.background,
   },
   card: {
     alignItems: "center",
     padding: 30,
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     margin: 15,
     borderRadius: 12,
     elevation: 3,
@@ -83,16 +88,16 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: "700",
     marginTop: 10,
-    color: "#333",
+    color: colors.text,
   },
   subtitle: {
     fontSize: 14,
-    color: "#666",
+    color: colors.muted,
     marginTop: 8,
     textAlign: "center",
   },
   section: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     marginHorizontal: 15,
     marginBottom: 15,
     padding: 20,
@@ -105,7 +110,7 @@ const styles = StyleSheet.create({
   },
   text: {
     fontSize: 14,
-    color: "#333",
+    color: colors.text,
     lineHeight: 20,
   },
 });

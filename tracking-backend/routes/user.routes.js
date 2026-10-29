@@ -1,8 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
+const { uploadProfileImage, deleteProfileImage } = require('../services/imageService');
 const db = require('../config/db');
 const authMiddleware = require('../middleware/auth.middleware');
 const bcrypt = require('bcrypt');
@@ -11,19 +10,19 @@ const bcrypt = require('bcrypt');
 router.use(authMiddleware);
 console.log("User Routes Loaded");
 
-// Configure how files are stored
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, 'uploads/'); // Make sure this folder exists in your root!
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+    fileFilter: (req, file, cb) => {
+        const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+        if (!allowed.includes(file.mimetype)) {
+            const error = new Error('Choose a JPEG, PNG, WebP or HEIC image.');
+            error.status = 400;
+            return cb(error);
+        }
+        cb(null, true);
     },
-    filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, 'profile-' + uniqueSuffix + path.extname(file.originalname));
-    }
 });
-
-const upload = multer({ storage: storage });
-    
 
         //Password validation function
       const isValidPassword = (password) => {
@@ -38,41 +37,34 @@ const upload = multer({ storage: storage });
 
 
 router.put('/update-profile', upload.single('profile_image'), async (req, res) => {
-    const userId = req.user.user_id; // From token
+    const userId = req.user.user_id;
     const { name, phone } = req.body;
-
+    if (typeof name !== 'string' || !name.trim() || name.length > 255 ||
+        (phone != null && (typeof phone !== 'string' || phone.length > 30))) {
+        return res.status(400).json({ success: false, message: 'Provide a valid name and phone number.' });
+    }
+    let uploaded;
     try {
-        // 1. Get the OLD image path before updating
-        const [rows] = await db.execute("SELECT profile_image FROM users WHERE user_id = ?", [userId]);
-        const oldImagePath = rows[0]?.profile_image;
-
-        let query, params;
-
+        const { rows } = await db.query('SELECT profile_image_public_id FROM users WHERE user_id = $1', [userId]);
+        if (!rows.length) return res.status(404).json({ success: false, message: 'User not found.' });
         if (req.file) {
-            const newImagePath = `/uploads/${req.file.filename}`;
-            query = "UPDATE users SET name = ?, phone_number = ?, profile_image = ?, created_at = ? WHERE user_id = ?";
-            params = [name, phone, newImagePath, new Date(), userId];
-
-            // 2. DELETE the old file from the disk if it exists
-            if (oldImagePath) {
-                // Construct the full path to the file
-                // __dirname is usually the 'routes' folder, so we go up one level to 'uploads'
-                const fullOldPath = path.join(__dirname, '..', oldImagePath); 
-
-                fs.unlink(fullOldPath, (err) => {
-                    if (err) console.log("Failed to delete old image:", err.message);
-                    else console.log("Old image deleted successfully");
-                });
-            }
+            uploaded = await uploadProfileImage(req.file.buffer);
+            await db.query(
+                'UPDATE users SET name = $1, phone_number = $2, profile_image = $3, profile_image_public_id = $4, updated_at = NOW() WHERE user_id = $5',
+                [name.trim(), phone || null, uploaded.secure_url, uploaded.public_id, userId]
+            );
         } else {
-            query = "UPDATE users SET name = ?, phone_number = ?, created_at = ? WHERE user_id = ?";
-            params = [name, phone, new Date(), userId];
+            await db.query('UPDATE users SET name = $1, phone_number = $2, updated_at = NOW() WHERE user_id = $3', [name.trim(), phone || null, userId]);
         }
-
-        await db.execute(query, params);
-        res.json({ success: true, message: 'Profile updated and old image cleaned up!' });
-    } catch (err) {
-        res.status(500).json({ success: false, error: err.message });
+        // Delete the previous asset only after its replacement is saved.
+        if (uploaded && rows[0].profile_image_public_id) {
+            deleteProfileImage(rows[0].profile_image_public_id).catch(error => console.error('Old image cleanup failed:', error.message));
+        }
+        res.json({ success: true, message: 'Profile updated successfully.' });
+    } catch (error) {
+        if (uploaded) await deleteProfileImage(uploaded.public_id).catch(() => {});
+        console.error('Profile update failed:', error.message);
+        res.status(500).json({ success: false, message: 'Could not update profile. Check the backend image service configuration.' });
     }
 });
 
@@ -81,8 +73,8 @@ router.get('/profile', async (req, res) => {
      const userId = req.user.user_id; // From token
 
     try {
-        const [rows] = await db.execute(
-            "SELECT name, email, phone_number, profile_image FROM users WHERE user_id = ?", 
+        const { rows } = await db.query(
+            "SELECT name, email, phone_number, profile_image FROM users WHERE user_id = $1",
             [userId]
         );
 
@@ -105,14 +97,18 @@ router.put('/change-password', async (req, res) => {
     const { oldPassword, newPassword } = req.body;
 
 
+    if (typeof oldPassword !== "string" || !oldPassword) {
+        return res.status(400).json({ success: false, message: "Current password is required." });
+    }
+
     // Validate new password
     if (!isValidPassword(newPassword)) {
         return res.status(400).json({ success: false, message: "New password must be between 8 and 128 characters." });
     }
 
     try {
-        // 1. Get the current hashed password from MySQL
-        const [users] = await db.execute("SELECT password_hash FROM users WHERE user_id = ?", [userId]);
+        // 1. Get the current hashed password from PostgreSQL
+        const { rows: users } = await db.query("SELECT password_hash FROM users WHERE user_id = $1", [userId]);
         if (users.length === 0) return res.status(404).json({ success: false, message: "User not found" });
 
         const user = users[0];
@@ -128,7 +124,7 @@ router.put('/change-password', async (req, res) => {
         const hashedPassword = await bcrypt.hash(newPassword, salt);
 
         // 4. Update the database
-        await db.execute("UPDATE users SET password_hash = ?, created_at = ? WHERE user_id = ?", [hashedPassword, new Date(), userId]);
+        await db.query("UPDATE users SET password_hash = $1, updated_at = $2 WHERE user_id = $3", [hashedPassword, new Date(), userId]);
 
         res.json({ success: true, message: "Password updated successfully" });
     } catch (err) {
@@ -145,13 +141,15 @@ router.put('/settings/notifications', async (req, res) => {
     const allowedKeys = ['overspeed_alerts', 'geofence_alerts', 'low_battery_alerts', 'power_cut_alerts', 'sos_alerts', 'vibration_alerts'];
     if (!allowedKeys.includes(key)) return res.status(400).json({ success: false });
 
+    if (![0, 1, false, true].includes(value)) return res.status(400).json({ success: false, message: "Setting value must be a boolean or 0/1." });
+
     try {
         const query = `
-            INSERT INTO user_settings (user_id, ${key}) 
-            VALUES (?, ?) 
-            ON DUPLICATE KEY UPDATE ${key} = ?
+            INSERT INTO user_settings (user_id, ${key})
+            VALUES ($1, $2)
+            ON CONFLICT (user_id) DO UPDATE SET ${key} = EXCLUDED.${key}
         `;
-        await db.execute(query, [userId, value, value]);
+        await db.query(query, [userId, Boolean(value)]);
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
@@ -163,15 +161,15 @@ router.get('/settings/notifications', async (req, res) => {
     const userId = req.user.user_id;
 
     try {
-        const [rows] = await db.execute(
-            "SELECT overspeed_alerts, geofence_alerts, low_battery_alerts, power_cut_alerts, sos_alerts, vibration_alerts FROM user_settings WHERE user_id = ?",
+        const { rows } = await db.query(
+            "SELECT overspeed_alerts, geofence_alerts, low_battery_alerts, power_cut_alerts, sos_alerts, vibration_alerts FROM user_settings WHERE user_id = $1",
             [userId]
         );
 
         if (rows.length > 0) {
             res.json({ success: true, settings: rows[0] });
         } else {
-            res.json({ success: true, settings: { overspeed_alerts: 0, geofence_alerts: 0, low_battery_alerts: 0, power_cut_alerts: 0, sos_alerts: 0, vibration_alerts: 0 } });
+            res.json({ success: true, settings: { overspeed_alerts: true, geofence_alerts: true, low_battery_alerts: true, power_cut_alerts: true, sos_alerts: true, vibration_alerts: true } });
         }
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });

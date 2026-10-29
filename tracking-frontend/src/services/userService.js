@@ -1,7 +1,9 @@
+import { File } from "expo-file-system";
+import { SERVER_URL } from "@/src/config/api";
 // src/services/userService.js
 import { getAuthToken } from "./authService";
 
-const BASE_URL = "http://172.20.10.3:5000/api/users";
+const BASE_URL = `${SERVER_URL}/api/users`;
 
 export const updateProfile = async (name, phone, imageUri) => {
   try {
@@ -12,15 +14,11 @@ export const updateProfile = async (name, phone, imageUri) => {
 
     // Only attach if there is a new local image selected
     if (imageUri && imageUri.startsWith("file://")) {
-      const filename = imageUri.split("/").pop();
-      const match = /\.(\w+)$/.exec(filename || "");
-      const type = match ? `image/${match[1]}` : `image/jpeg`;
+      // SDK 58 fetch accepts File/Blob parts; the legacy { uri, name, type }
+      // object is not a valid multipart part for Expo's standards-based fetch.
+      const file = new File(imageUri);
+      formData.append("profile_image", file);
 
-      formData.append("profile_image", {
-        uri: imageUri,
-        name: filename,
-        type: type,
-      });
     }
 
     const response = await fetch(`${BASE_URL}/update-profile`, {
@@ -28,12 +26,13 @@ export const updateProfile = async (name, phone, imageUri) => {
       body: formData,
       headers: {
         Accept: "application/json",
-        "Content-Type": "multipart/form-data",
         Authorization: `Bearer ${authToken}`,
       },
     });
 
-    return await response.json();
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || data.error || "Profile update failed.");
+    return data;
   } catch (error) {
     console.error("User Service Error:", error);
     throw error;
@@ -66,7 +65,7 @@ export const changePassword = async (oldPassword, newPassword) => {
   try {
     const token = await getAuthToken();
     const response = await fetch(`${BASE_URL}/change-password`, {
-      method: "POST",
+      method: "PUT",
       body: JSON.stringify({ oldPassword, newPassword }),
       headers: {
         "Content-Type": "application/json",

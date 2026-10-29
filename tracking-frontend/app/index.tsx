@@ -1,24 +1,29 @@
+import { Text } from "@/src/theme/ThemedControls";
+import { useAppTheme, useThemedStyles, type ThemeColors } from "@/src/theme/ThemeProvider";
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, Image } from "react-native";
 import { Stack, router } from 'expo-router';
-import * as Font from 'expo-font'; 
+import * as Font from 'expo-font';
 
-const TARGET_TEXT = 'PARTH';
+const TARGET_TEXT = 'THE PARTH FINDER';
 const FONT_NAME = 'PlaywriteNorge';
 
 // 1. Define the font loading function
 const loadFonts = () => {
-    // Note: It's better to use relative paths like '../assets/fonts/...' 
+    // Note: It's better to use relative paths like '../assets/fonts/...'
     // instead of absolute paths like 'D:/Project/...'
     return Font.loadAsync({
-        [FONT_NAME]: require('D:/Project/Tracker_app/tracking-frontend/assets/font/PlaywriteNO-Regular.ttf'), 
+        [FONT_NAME]: require('../assets/font/PlaywriteNO-Regular.ttf'),
     });
 };
 
 export default function Home() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useAppTheme();
+
     const [textIndex, setTextIndex] = useState(0);
     const [fontLoaded, setFontLoaded] = useState(false);
-    
+
     // The text being displayed, revealed one character at a time
     const displayedText = TARGET_TEXT.substring(0, textIndex);
 
@@ -33,7 +38,7 @@ export default function Home() {
             } catch (error) {
                 console.error("Font loading error:", error);
                 // Handle font load failure (e.g., skip animation, proceed anyway)
-                setFontLoaded(true); 
+                setFontLoaded(true);
             }
         };
 
@@ -45,21 +50,21 @@ export default function Home() {
         if (!fontLoaded) {
             return; // Wait until font is loaded
         }
-        
+
         // A. Writing Animation
         if (textIndex < TARGET_TEXT.length) {
             const writeTimer = setTimeout(() => {
                 setTextIndex(prevIndex => prevIndex + 1);
-            }, 150);
-            
+            }, 65);
+
             return () => clearTimeout(writeTimer);
-        } 
-        
+        }
+
         // B. Redirection after writing is complete
         if (textIndex === TARGET_TEXT.length) {
             const redirectTimer = setTimeout(() => {
                 // Ensure the path matches your Expo Router file structure
-                router.replace('/(auth)/Login'); 
+                router.replace('/(auth)/Login');
             }, 1000); // 1-second delay after writing finishes
 
             return () => clearTimeout(redirectTimer);
@@ -72,7 +77,7 @@ export default function Home() {
     if (!fontLoaded) {
         return (
             <View style={styles.container}>
-                <ActivityIndicator size="large" color="#0000ff" />
+                <ActivityIndicator size="large" color={colors.primary} />
                 <Text style={{ marginTop: 10 }}>Loading Assets...</Text>
             </View>
         );
@@ -80,34 +85,38 @@ export default function Home() {
 
     return (
         <View style={styles.container}>
-            
+
             <Stack.Screen options={{ title: "Welcome" }} />
+
+            <Image source={require('../assets/images/parth-logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="THE PARTH FINDER logo" />
 
             {/* Use the dynamically loaded font */}
             <Text style={[styles.animatedText, { fontFamily: FONT_NAME }]}>
                 {displayedText}
             </Text>
-            
+
             <Text style={styles.subText}>GPS Tracker</Text>
-            
+
         </View>
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: {
-        flex: 1, 
-        justifyContent: "center", 
+        flex: 1,
+        justifyContent: "center",
         alignItems: "center",
-        backgroundColor: '#fff',
+        backgroundColor: colors.surface,
     },
     animatedText: {
-        fontSize: 56, 
-        color: '#007AFF',
+        fontSize: 26,
+        textAlign: "center",
+        color: colors.primary,
         marginBottom: 10,
     },
     subText: {
         fontSize: 24,
-        color: '#666',
-    }
+        color: colors.muted,
+    },
+    logo: { width: 220, height: 220 },
 });

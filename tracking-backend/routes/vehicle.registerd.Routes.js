@@ -13,9 +13,9 @@ router.get('/vehicles', async (req, res) => {
         console.log("Route Hit!");
         console.log("Searching for vehicles belonging to User ID:", user_id);
 
-        const sqlQuery = "SELECT vehicle_id, license_plate, make_model FROM vehicles WHERE user_id = ?";
+        const sqlQuery = "SELECT vehicle_id, license_plate, make_model FROM vehicles WHERE user_id = $1";
 
-        const [results] = await db.query(sqlQuery, [user_id]);
+        const { rows: results } = await db.query(sqlQuery, [user_id]);
 
         if (results.length === 0) {
             return res.status(200).json({

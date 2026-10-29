@@ -1,0 +1,13 @@
+.git/
+node_modules/
+.expo/
+dist/
+.env
+.env.*
+!.env.example
+**/*service-account*.json
+**/*firebase-adminsdk*.json
+*.log
+# Firebase client configuration must reach the Android build, even though
+# the local file is Git-ignored. It contains public app identifiers.
+!google-services.json

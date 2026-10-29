@@ -1,6 +1,7 @@
+import { SERVER_URL } from "@/src/config/api";
 import { getAuthToken } from './authService';
 
-const API_BASE_URL = 'http://172.20.10.3:5000/api/vehicles'; // Use your specific API base
+const API_BASE_URL = `${SERVER_URL}/api/vehicles`; // Use your specific API base
 
 // export const registerVehicle = async (vehicleData) => {
 //     try {

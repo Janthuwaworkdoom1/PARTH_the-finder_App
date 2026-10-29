@@ -1,0 +1,23 @@
+# EAS archives this repository from its Git root, not tracking-frontend/.
+.git/
+node_modules/
+.expo/
+dist/
+web-build/
+.env
+.env.*
+!.env.example
+*.log
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+**/*service-account*.json
+**/*firebase-adminsdk*.json
+tracking-backend/uploads/
+tracking-frontend/android/
+tracking-frontend/ios/
+# Public Firebase client configuration is required in the native APK.
+!tracking-frontend/google-services.json

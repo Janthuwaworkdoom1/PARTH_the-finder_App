@@ -1,3 +1,5 @@
+import { Text } from "@/src/theme/ThemedControls";
+import { useAppTheme, useThemedStyles, type ThemeColors } from "@/src/theme/ThemeProvider";
 // import React from "react";
 // import { View, Text, StyleSheet, ScrollView } from "react-native";
 // import { Ionicons } from "@expo/vector-icons";
@@ -95,11 +97,14 @@
 
 
 import React from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking } from "react-native"; // 1. Import Linking and TouchableOpacity
+import { View, StyleSheet, ScrollView, TouchableOpacity, Linking } from "react-native"; // 1. Import Linking and TouchableOpacity
 import { Ionicons, FontAwesome } from "@expo/vector-icons"; // 2. Import FontAwesome for the WhatsApp icon
 
 export default function HelpScreen() {
-  
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useAppTheme();
+
+
   // 3. Function to handle WhatsApp redirection
   const openWhatsApp = () => {
     const phoneNumber = "+94771234567"; // Use international format without '+' or '00'
@@ -122,7 +127,7 @@ export default function HelpScreen() {
     <View style={{ flex: 1 }}>
       <ScrollView style={styles.container}>
         <View style={styles.card}>
-          <Ionicons name="help-circle-outline" size={40} color="#3f51b5" />
+          <Ionicons name="help-circle-outline" size={40} color={colors.primary} />
           <Text style={styles.title}>Help & Support</Text>
           <Text style={styles.subtitle}>
             We are here to help you with any issues or questions.
@@ -151,8 +156,8 @@ export default function HelpScreen() {
       </ScrollView>
 
       {/* 4. The Floating WhatsApp Button */}
-      <TouchableOpacity 
-        style={styles.fab} 
+      <TouchableOpacity
+        style={styles.fab}
         onPress={openWhatsApp}
         activeOpacity={0.8}
       >
@@ -162,15 +167,15 @@ export default function HelpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f9f9f9",
+    backgroundColor: colors.background,
   },
   card: {
     alignItems: "center",
     padding: 30,
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     margin: 15,
     borderRadius: 12,
     elevation: 3,
@@ -179,16 +184,16 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: "700",
     marginTop: 10,
-    color: "#333",
+    color: colors.text,
   },
   subtitle: {
     fontSize: 14,
-    color: "#666",
+    color: colors.muted,
     marginTop: 8,
     textAlign: "center",
   },
   section: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     marginHorizontal: 15,
     marginBottom: 15,
     padding: 20,
@@ -202,11 +207,11 @@ const styles = StyleSheet.create({
   text: {
     fontSize: 14,
     marginBottom: 6,
-    color: "#333",
+    color: colors.text,
   },
   answer: {
     fontSize: 13,
-    color: "#666",
+    color: colors.muted,
     marginBottom: 10,
     marginLeft: 10,
   },

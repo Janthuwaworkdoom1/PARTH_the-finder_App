@@ -15,7 +15,7 @@ const saltRounds = 10;
         return emailRegex.test(email) && email.length <= 255;
     };
 
-    
+
 
     //password can be alphanumeric and special characters
     const isValidPassword = (password) => {
@@ -32,7 +32,7 @@ const saltRounds = 10;
     router.post('/register', async(req, res) => {
     const { name,email, password, phone_number} = req.body;
 
-    
+
     //1. Validate Input
     if(!email || !password || !name ){
         return res.status(400).json({message: 'Name, email, and password are required.'});
@@ -50,27 +50,27 @@ const saltRounds = 10;
         const hashedPassword = await bcrypt.hash(password, saltRounds);
 
         //3.check if user already exists
-        const checkQuery = 'SELECT user_id FROM users WHERE email = ?';
-        const [existingUsers] = await pool.query (checkQuery, [email]);
+        const checkQuery = 'SELECT user_id FROM users WHERE email = $1';
+        const { rows: existingUsers } = await pool.query (checkQuery, [email]);
 
         if(existingUsers.length > 0){
             return res.status(409).json({error: 'Email already registered.'});
         }
-    
+
         //4. Insert the new user
-        const insertQuery = ` INSERT INTO users (name, email, password_hash, phone_number) VALUES (?, ?, ?, ?)`;
+        const insertQuery = ` INSERT INTO users (name, email, password_hash, phone_number) VALUES ($1, $2, $3, $4)`;
         await pool.query(insertQuery, [name, email, hashedPassword, phone_number]);
-        
+
         res.status(201).json({message: 'User registered successfully!'});
-    
+
     }catch(error){
-       
-        if(error.code === 'ER_DUP_ENTRY'){
+
+        if(error.code === '23505'){
             return res.status(409).json({message: 'Email already registered. '});
         }
         console.error('Registration error:', error);
         res.status(500).json({message: 'Server error during registration. '});
-         
+
     }
 })
 
@@ -90,7 +90,7 @@ router.post('/login', async(req, res) => {
 
     try{
         //1. Get user by email
-        const [rows] = await pool.query('SELECT user_id, password_hash FROM users WHERE email = ?', [email]);
+        const { rows } = await pool.query('SELECT user_id, password_hash FROM users WHERE email = $1', [email]);
         const user = rows[0];
 
         if(!user){
@@ -113,7 +113,7 @@ router.post('/login', async(req, res) => {
         //4. Send success response with token
         res.json({ message: 'Login successful',
                 token: token,
-                user_id: user.user_id 
+                user_id: user.user_id
             });
 
     }catch(error){

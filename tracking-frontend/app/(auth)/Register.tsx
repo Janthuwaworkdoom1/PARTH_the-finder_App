@@ -1,3 +1,5 @@
+import { Text, TextInput } from "@/src/theme/ThemedControls";
+import { useAppTheme, useThemedStyles, type ThemeColors } from "@/src/theme/ThemeProvider";
 // import react, { useState } from 'react';
 // import { View, Text, TextInput, Button, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 // import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -30,7 +32,7 @@
 
 //     return (
 //         <View style={styles.container}>
-            
+
 //             <Text style={styles.title}>GPS Register</Text>
 //             <TextInput
 //                 style={styles.input}
@@ -88,20 +90,15 @@
 
 
 import React, { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  StyleSheet, 
-  Alert, 
-  ActivityIndicator 
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from "react-native";
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { register } from '../../src/services/authService';
 
 export default function Register() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useAppTheme();
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -135,75 +132,75 @@ export default function Register() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Ionicons name="location-sharp" size={50} color="#3f51b5" />
+        <Ionicons name="location-sharp" size={50} color={colors.primary} />
         <Text style={styles.title}>GPS Tracker</Text>
         <Text style={styles.subtitle}>Create your account</Text>
       </View>
 
       {/* Name Input */}
       <View style={styles.inputContainer}>
-        <Ionicons name="person-outline" size={20} color="#888" style={styles.inputIcon} />
+        <Ionicons name="person-outline" size={20} color={colors.muted} style={styles.inputIcon} />
         <TextInput
           style={styles.input}
           placeholder="Full Name"
           value={name}
           onChangeText={setName}
-          placeholderTextColor="#888"
+          placeholderTextColor={colors.muted}
         />
       </View>
 
       {/* Email Input */}
       <View style={styles.inputContainer}>
-        <Ionicons name="mail-outline" size={20} color="#888" style={styles.inputIcon} />
+        <Ionicons name="mail-outline" size={20} color={colors.muted} style={styles.inputIcon} />
         <TextInput
           style={styles.input}
           placeholder="Email Address"
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"
-          placeholderTextColor="#888"
+          placeholderTextColor={colors.muted}
           autoCapitalize="none"
         />
       </View>
 
       {/* Password Input */}
       <View style={styles.inputContainer}>
-        <Ionicons name="lock-closed-outline" size={20} color="#888" style={styles.inputIcon} />
+        <Ionicons name="lock-closed-outline" size={20} color={colors.muted} style={styles.inputIcon} />
         <TextInput
           style={styles.input}
           placeholder="Password"
           value={password}
           onChangeText={setPassword}
           secureTextEntry={!showPassword}
-          placeholderTextColor="#888"
+          placeholderTextColor={colors.muted}
         />
-        <TouchableOpacity 
+        <TouchableOpacity
           onPress={() => setShowPassword(!showPassword)}
           style={styles.eyeIcon}
         >
-          <Ionicons 
-            name={showPassword ? "eye-off-outline" : "eye-outline"} 
-            size={20} 
-            color="#888" 
+          <Ionicons
+            name={showPassword ? "eye-off-outline" : "eye-outline"}
+            size={20}
+            color={colors.muted}
           />
         </TouchableOpacity>
       </View>
 
       {/* Phone Input */}
       <View style={styles.inputContainer}>
-        <Ionicons name="call-outline" size={20} color="#888" style={styles.inputIcon} />
+        <Ionicons name="call-outline" size={20} color={colors.muted} style={styles.inputIcon} />
         <TextInput
           style={styles.input}
           placeholder="Phone Number"
           value={phone}
           onChangeText={setPhone}
           keyboardType="phone-pad"
-          placeholderTextColor="#888"
+          placeholderTextColor={colors.muted}
         />
       </View>
 
       {/* Register Button */}
-      <TouchableOpacity 
+      <TouchableOpacity
         style={[styles.button, loading && { opacity: 0.7 }]}
         onPress={handleRegister}
         disabled={loading}
@@ -221,27 +218,27 @@ export default function Register() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 30, backgroundColor: '#f9f9f9' },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, padding: 30, backgroundColor: colors.background },
   header: { alignItems: 'center', marginBottom: 40 },
-  title: { fontSize: 28, fontWeight: 'bold', color: '#333', marginTop: 10 },
-  subtitle: { fontSize: 14, color: '#666', marginTop: 5 },
+  title: { fontSize: 28, fontWeight: 'bold', color: colors.text, marginTop: 10 },
+  subtitle: { fontSize: 14, color: colors.muted, marginTop: 5 },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: colors.border,
     borderRadius: 12,
     marginBottom: 15,
     paddingHorizontal: 15,
     height: 55,
   },
   inputIcon: { marginRight: 10 },
-  input: { flex: 1, fontSize: 16, color: '#000' },
+  input: { flex: 1, fontSize: 16, color: colors.text },
   eyeIcon: { padding: 5 },
   button: {
-    backgroundColor: '#3f51b5',
+    backgroundColor: colors.primaryButton,
     height: 55,
     borderRadius: 12,
     justifyContent: 'center',
@@ -255,6 +252,6 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 25 },
-  footerText: { color: '#666', fontSize: 14 },
-  signInText: { color: '#3f51b5', fontWeight: 'bold', fontSize: 14 },
+  footerText: { color: colors.muted, fontSize: 14 },
+  signInText: { color: colors.primary, fontWeight: 'bold', fontSize: 14 },
 });

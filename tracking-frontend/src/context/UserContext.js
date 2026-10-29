@@ -2,7 +2,6 @@ import React, { createContext, useState, useContext, useEffect } from "react";
 import { getProfile } from "@/src/services/userService";
 
 const UserContext = createContext();
-console.log("UserContext created");
 
 export const UserProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -16,7 +15,11 @@ export const UserProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    refreshUser();
+    let active = true;
+    getProfile().then(response => {
+      if (active && response.success) setUser(response.user);
+    }).catch(error => console.warn("Could not load user profile:", error.message));
+    return () => { active = false; };
   }, []);
 
   return (

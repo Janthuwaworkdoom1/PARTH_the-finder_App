@@ -1,9 +1,9 @@
+import { SERVER_URL } from "@/src/config/api";
 import { useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getAuthToken } from "../services/authService";
 
-const SOCKET_URL = "http://172.20.10.3:5000";
+const SOCKET_URL = SERVER_URL;
 
 export interface LiveVehicleData {
   speed?: number;
@@ -16,8 +16,8 @@ export interface LiveVehicleData {
 
 export function useVehicleSocket(vehicleId?: string) {
   const socketRef = useRef<Socket | null>(null);
-  const [liveData, setLiveData] = useState<LiveVehicleData | null>(null);
-  const [connected, setConnected] = useState(false);
+  const [snapshot, setSnapshot] = useState<{ vehicleId: string; data: LiveVehicleData } | null>(null);
+  const [connectedVehicle, setConnectedVehicle] = useState<string | null>(null);
 
   useEffect(() => {
     if (!vehicleId) return;
@@ -33,6 +33,7 @@ export function useVehicleSocket(vehicleId?: string) {
         return;
       }
 
+      if (!isMounted) return;
       socketRef.current = io(SOCKET_URL, {
         transports: ["websocket"],
         auth: {
@@ -42,19 +43,19 @@ export function useVehicleSocket(vehicleId?: string) {
 
       socketRef.current.on("connect", () => {
         if (!isMounted) return;
-        setConnected(true);
+        setConnectedVehicle(vehicleId);
         console.log("🔌 Socket connected");
         socketRef.current?.emit("join_vehicle", vehicleId);
       });
 
       socketRef.current.on("vehicle_update", (data) => {
-        if (!isMounted) return;
-        setLiveData(data);
+        if (!isMounted || String(data.vehicle_id) !== String(vehicleId)) return;
+        setSnapshot({ vehicleId, data });
       });
 
       socketRef.current.on("disconnect", () => {
         if (!isMounted) return;
-        setConnected(false);
+        setConnectedVehicle(null);
         console.log("🔴 Socket disconnected");
       });
 
@@ -73,7 +74,7 @@ export function useVehicleSocket(vehicleId?: string) {
   }, [vehicleId]);
 
   return {
-    liveData,
-    connected,
+    liveData: snapshot && snapshot.vehicleId === vehicleId ? snapshot.data : null,
+    connected: connectedVehicle !== null && connectedVehicle === vehicleId,
   };
 }

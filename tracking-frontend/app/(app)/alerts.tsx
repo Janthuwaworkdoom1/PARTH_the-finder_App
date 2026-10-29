@@ -1,3 +1,5 @@
+import { Text } from "@/src/theme/ThemedControls";
+import { useAppTheme, useThemedStyles, type ThemeColors } from "@/src/theme/ThemeProvider";
 // // app/(app)/alerts.tsx
 // import React, { useRef, useState, useCallback } from 'react';
 // import { useFocusEffect, router } from 'expo-router';
@@ -28,7 +30,7 @@
 // export default function AlertsScreen() {
 //   const [alerts, setAlerts] = useState<AlertItem[]>([]);
 //   const [loading, setLoading] = useState(true);
-  
+
 //   // Use string keys for Maps to match alert_id.toString()
 //   const rowRefs = useRef<Map<string, Swipeable>>(new Map());
 //   const heightAnims = useRef<Map<string, Animated.Value>>(new Map());
@@ -323,7 +325,7 @@
 //   const deleteItem = async (id: string, anim: Animated.Value) => {
 //     try {
 //       await markAsRead(parseInt(id));
-      
+
 //       Animated.timing(anim, {
 //         toValue: 0,
 //         duration: 250,
@@ -355,8 +357,8 @@
 //           onSwipeableOpen={() => closeOthers(idStr)}
 //           overshootRight={false}
 //           renderRightActions={() => (
-//             <TouchableOpacity 
-//               style={styles.deleteBtn} 
+//             <TouchableOpacity
+//               style={styles.deleteBtn}
 //               onPress={() => deleteItem(idStr, heightAnim)}
 //             >
 //               <Ionicons name="trash-outline" size={24} color="#fff" />
@@ -458,7 +460,7 @@
 // /* ==============================
 //    ICON SELECTOR HELPER
 // ================================ */
-// const getIcon = (type?: string) => {
+// const getIcon = (type: string | undefined, colors: ThemeColors) => {
 //   if (!type) {
 //     return { name: 'alert-circle-outline', color: '#9e9e9e' };
 //   }
@@ -536,7 +538,7 @@
 //     try {
 //       // Mark as read in Backend
 //       await markAsRead(parseInt(id));
-      
+
 //       // Animate out (Shrink height and fade)
 //       Animated.timing(anim, {
 //         toValue: 0,
@@ -558,7 +560,7 @@
 //   ================================ */
 //   const renderItem = ({ item }: { item: AlertItem }) => {
 //     const idStr = item.alert_id.toString();
-//     const icon = getIcon(item.alert_type);
+//     const icon = getIcon(item.alert_type, colors);
 
 //     // Ensure each item has its own animation value
 //     if (!heightAnims.current.has(idStr)) {
@@ -567,14 +569,14 @@
 //     const heightAnim = heightAnims.current.get(idStr)!;
 
 //     return (
-//       <Animated.View 
-//         style={{ 
-//           transform: [{ scaleY: heightAnim }], 
+//       <Animated.View
+//         style={{
+//           transform: [{ scaleY: heightAnim }],
 //           opacity: heightAnim,
 //           // This keeps the layout jumping to a minimum during the shrink
 //           maxHeight: heightAnim.interpolate({
 //             inputRange: [0, 1],
-//             outputRange: [0, 500] 
+//             outputRange: [0, 500]
 //           })
 //         }}
 //       >
@@ -583,8 +585,8 @@
 //           onSwipeableOpen={() => closeOthers(idStr)}
 //           overshootRight={false}
 //           renderRightActions={() => (
-//             <TouchableOpacity 
-//               style={styles.deleteBtn} 
+//             <TouchableOpacity
+//               style={styles.deleteBtn}
 //               onPress={() => deleteItem(idStr, heightAnim)}
 //             >
 //               <Ionicons name="trash-outline" size={24} color="#fff" />
@@ -609,7 +611,7 @@
 //                 {new Date(item.created_at).toLocaleString()}
 //               </Text>
 //             </View>
-            
+
 //             <Ionicons name="chevron-back" size={14} color="#ddd" />
 //           </View>
 //         </Swipeable>
@@ -634,10 +636,10 @@
 //             renderItem={renderItem}
 //             contentContainerStyle={{ padding: 12 }}
 //             refreshControl={
-//               <RefreshControl 
-//                 refreshing={refreshing} 
-//                 onRefresh={onRefresh} 
-//                 colors={['#3f51b5']} 
+//               <RefreshControl
+//                 refreshing={refreshing}
+//                 onRefresh={onRefresh}
+//                 colors={['#3f51b5']}
 //               />
 //             }
 //             ListEmptyComponent={
@@ -735,17 +737,9 @@
 
 import React, { useRef, useState, useCallback } from 'react';
 import { useFocusEffect, router } from 'expo-router';
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  Animated,
-  ActivityIndicator,
-  RefreshControl,
-} from 'react-native';
-import { GestureHandlerRootView, Swipeable } from 'react-native-gesture-handler';
+import { View, StyleSheet, FlatList, TouchableOpacity, Animated, ActivityIndicator, RefreshControl, DeviceEventEmitter } from "react-native";
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { Ionicons } from '@expo/vector-icons';
 import { getAlerts, markAsRead } from '@/src/services/dataService';
 
@@ -763,9 +757,9 @@ interface AlertItem {
 /* ==============================
    ICON SELECTOR HELPER
 ================================ */
-const getIcon = (type?: string) => {
+const getIcon = (type: string | undefined, colors: ThemeColors) => {
   if (!type) {
-    return { name: 'alert-circle-outline', color: '#9e9e9e' };
+    return { name: 'alert-circle-outline', color: colors.muted };
   }
   switch (type.toLowerCase()) {
     case 'sos':
@@ -773,7 +767,7 @@ const getIcon = (type?: string) => {
     case 'overspeed':
       return { name: 'speedometer-outline', color: '#ff5722' };
     case 'geofence':
-      return { name: 'map-outline', color: '#3f51b5' };
+      return { name: 'map-outline', color: colors.primary };
     case 'low_battery':
       return { name: 'battery-dead-outline', color: '#ff9800' };
     case 'power_cut':
@@ -784,11 +778,14 @@ const getIcon = (type?: string) => {
 };
 
 export default function AlertsScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useAppTheme();
+
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const rowRefs = useRef<Map<string, Swipeable>>(new Map());
+  const rowRefs = useRef<Map<string, SwipeableMethods>>(new Map());
   const heightAnims = useRef<Map<string, Animated.Value>>(new Map());
 
   /* ==============================
@@ -819,6 +816,8 @@ export default function AlertsScreen() {
   useFocusEffect(
     useCallback(() => {
       loadAlerts();
+      const subscription = DeviceEventEmitter.addListener("alerts_updated", () => loadAlerts(true));
+      return () => subscription.remove();
     }, [])
   );
 
@@ -857,7 +856,7 @@ export default function AlertsScreen() {
   ================================ */
   const renderItem = ({ item }: { item: AlertItem }) => {
     const idStr = item.alert_id.toString();
-    const icon = getIcon(item.alert_type);
+    const icon = getIcon(item.alert_type, colors);
 
     if (!heightAnims.current.has(idStr)) {
       heightAnims.current.set(idStr, new Animated.Value(1));
@@ -865,13 +864,13 @@ export default function AlertsScreen() {
     const heightAnim = heightAnims.current.get(idStr)!;
 
     return (
-      <Animated.View 
-        style={{ 
-          transform: [{ scaleY: heightAnim }], 
+      <Animated.View
+        style={{
+          transform: [{ scaleY: heightAnim }],
           opacity: heightAnim,
           maxHeight: heightAnim.interpolate({
             inputRange: [0, 1],
-            outputRange: [0, 500] 
+            outputRange: [0, 500]
           })
         }}
       >
@@ -880,8 +879,8 @@ export default function AlertsScreen() {
           onSwipeableOpen={() => closeOthers(idStr)}
           overshootRight={false}
           renderRightActions={() => (
-            <TouchableOpacity 
-              style={styles.deleteBtn} 
+            <TouchableOpacity
+              style={styles.deleteBtn}
               onPress={() => deleteItem(idStr, heightAnim)}
             >
               <Ionicons name="trash-outline" size={24} color="#fff" />
@@ -914,7 +913,7 @@ export default function AlertsScreen() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <View style={styles.container}>
-        
+
         {/* 1. Header Hint Container */}
         {alerts.length > 0 && (
           <View style={styles.hintContainer}>
@@ -926,7 +925,7 @@ export default function AlertsScreen() {
 
         {loading && !refreshing ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color="#3f51b5" />
+            <ActivityIndicator size="large" color={colors.primary} />
           </View>
         ) : (
           <FlatList
@@ -940,7 +939,7 @@ export default function AlertsScreen() {
             // 2. Styled Empty Component
             ListEmptyComponent={
               <View style={styles.empty}>
-                <Ionicons name="notifications-off-outline" size={60} color="#ccc" />
+                <Ionicons name="notifications-off-outline" size={60} color={colors.muted} />
                 <Text style={styles.emptyText}>No alerts found</Text>
                 <Text style={styles.emptySubText}>You are all caught up!</Text>
               </View>
@@ -952,18 +951,18 @@ export default function AlertsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f5f7' },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  
+
   // Hint Styles
   hintContainer: {
     padding: 8,
-    backgroundColor: '#e8eaf6',
+    backgroundColor: colors.primaryMuted,
   },
   hintText: {
     fontSize: 11,
-    color: '#5c6bc0',
+    color: colors.primary,
     textAlign: 'center',
     fontWeight: '500',
   },
@@ -971,7 +970,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     padding: 14,
     borderRadius: 14,
     marginBottom: 10,
@@ -990,9 +989,9 @@ const styles = StyleSheet.create({
     marginRight: 14,
   },
   content: { flex: 1 },
-  title: { fontWeight: '700', fontSize: 13, color: '#1a1a1a' },
-  message: { fontSize: 13, color: '#666', marginTop: 3 },
-  time: { fontSize: 11, color: '#999', marginTop: 6 },
+  title: { fontWeight: '700', fontSize: 13, color: colors.text },
+  message: { fontSize: 13, color: colors.muted, marginTop: 3 },
+  time: { fontSize: 11, color: colors.muted, marginTop: 6 },
 
   // Empty State Styles
   empty: {
@@ -1004,12 +1003,12 @@ const styles = StyleSheet.create({
     marginTop: 15,
     fontSize: 18,
     fontWeight: '600',
-    color: '#333',
+    color: colors.text,
   },
   emptySubText: {
     marginTop: 5,
     fontSize: 14,
-    color: '#999',
+    color: colors.muted,
   },
 
   deleteBtn: {

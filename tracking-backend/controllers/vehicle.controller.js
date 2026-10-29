@@ -4,7 +4,7 @@ exports.getVehicleById = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const [rows] = await db.query(
+    const { rows } = await db.query(
       `
       SELECT
         v.vehicle_id,
@@ -15,18 +15,19 @@ exports.getVehicleById = async (req, res) => {
         COALESCE(s.lng, 0) AS lng,
         COALESCE(s.speed, 0) AS speed,
         COALESCE(s.heading, 0) AS heading,
-        COALESCE(s.ignition_status, 0) AS ignition_status,
+        COALESCE(s.ignition_status, FALSE) AS ignition_status,
         COALESCE(s.fuel, 0) AS fuel,
-        COALESCE(s.online, 0) AS online,
+        COALESCE(s.online, FALSE) AS online,
         s.last_fix
       FROM vehicles v
       LEFT JOIN vehicle_status s
         ON s.vehicle_id = v.vehicle_id
-      WHERE v.vehicle_id = ?
-        AND v.is_deleted = 0
+      WHERE v.vehicle_id = $1
+        AND v.is_deleted = FALSE
+        AND v.user_id = $2
       LIMIT 1
       `,
-      [id]
+      [id, req.user.user_id]
     );
 
     if (rows.length === 0) {

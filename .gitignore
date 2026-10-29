@@ -1,3 +1,13 @@
 .env
 
 node_modules/
+
+.env.*
+!.env.example
+.expo/
+tracking-backend/uploads/
+
+# Device/build credentials
+tracking-frontend/google-services.json
+**/*service-account*.json
+**/*firebase-adminsdk*.json
