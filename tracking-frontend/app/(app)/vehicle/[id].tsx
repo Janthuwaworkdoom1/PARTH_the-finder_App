@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { View, StyleSheet, ScrollView, ActivityIndicator } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import MapView, { Marker, Region } from "react-native-maps";
+import LiveVehicleMap from "@/src/components/LiveVehicleMap";
 import { getVehicleById } from "@/src/services/vehicleService";
 import { useVehicleSocket } from "@/src/hooks/useVehicleSocket";
 
@@ -94,8 +94,8 @@ export default function VehicleDetailScreen() {
       fuel: data.fuel,
       speed: data.speed,
       liveCoords: {
-        latitude: data.lat,
-        longitude: data.lng,
+        latitude: Number(data.lat ?? 6.9271),
+        longitude: Number(data.lng ?? 79.8612),
       },
     });
 
@@ -119,13 +119,6 @@ export default function VehicleDetailScreen() {
       </View>
     );
   }
-
-  const mapRegion: Region = {
-    latitude: vehicle.liveCoords.latitude,
-    longitude: vehicle.liveCoords.longitude,
-    latitudeDelta: 0.01,
-    longitudeDelta: 0.01,
-  };
 
   return (
     <ScrollView style={styles.container}>
@@ -166,11 +159,12 @@ export default function VehicleDetailScreen() {
       {/* MAP */}
       <View style={styles.mapWrapper}>
         <Text style={styles.mapHeader}>Live Location</Text>
-        <MapView userInterfaceStyle={isDark ? "dark" : "light"} style={styles.map} region={mapRegion}>
-          <Marker coordinate={vehicle.liveCoords}>
-            <Ionicons name="car" size={32} color={colors.primary} />
-          </Marker>
-        </MapView>
+        <LiveVehicleMap
+          key={id}
+          coordinate={vehicle.liveCoords}
+          color={colors.primary}
+          isDark={isDark}
+        />
       </View>
     </ScrollView>
   );
@@ -247,7 +241,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: "600",
   },
 
-  map: {
-    height: 400,
-  },
 });

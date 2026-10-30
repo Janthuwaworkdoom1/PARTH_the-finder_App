@@ -1,0 +1,85 @@
+name: Deploy backend to Lightsail
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tracking-backend/**'
+      - 'scripts/deploy/**'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lightsail-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Manual runs on other branches must not replace the main deployment.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DEPLOY_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+      DEPLOY_USER: ${{ secrets.LIGHTSAIL_USER }}
+      DEPLOY_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check deployment settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_HOST" || { echo 'Set LIGHTSAIL_HOST'; exit 1; }
+          test -n "$DEPLOY_USER" || { echo 'Set LIGHTSAIL_USER'; exit 1; }
+          test -n "$DEPLOY_KEY" || { echo 'Set LIGHTSAIL_SSH_KEY'; exit 1; }
+          test -n "$DEPLOY_KNOWN_HOSTS" || { echo 'Set LIGHTSAIL_KNOWN_HOSTS'; exit 1; }
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          bash -n scripts/deploy/lightsail.sh
+          python3 scripts/deploy/test_lightsail.py
+
+      - name: Build and check Docker image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 -t "parth-backend:$GITHUB_SHA" tracking-backend
+          docker run --rm --entrypoint node "parth-backend:$GITHUB_SHA" --check server.js
+          docker run --rm --entrypoint node "parth-backend:$GITHUB_SHA" \
+            -e "for (const name of ['express', 'pg', 'bcryptjs', 'nodemailer', 'socket.io']) require(name)"
+          docker save "parth-backend:$GITHUB_SHA" | gzip > "$RUNNER_TEMP/backend-$GITHUB_SHA.tar.gz"
+
+      - name: Configure SSH
+        shell: bash
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/lightsail_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/lightsail_key" "$HOME/.ssh/known_hosts"
+
+      - name: Transfer and deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh_options=(-i "$HOME/.ssh/lightsail_key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+          destination="$DEPLOY_USER@$DEPLOY_HOST"
+          ssh "${ssh_options[@]}" "$destination" 'mkdir -p "$HOME/parth-deploy"'
+          scp "${ssh_options[@]}" "$RUNNER_TEMP/backend-$GITHUB_SHA.tar.gz" \
+            "$destination:parth-deploy/backend-$GITHUB_SHA.tar.gz"
+          scp "${ssh_options[@]}" scripts/deploy/lightsail.sh \
+            "$destination:parth-deploy/deploy-$GITHUB_SHA.sh"
+          ssh "${ssh_options[@]}" "$destination" \
+            "bash \"\$HOME/parth-deploy/deploy-$GITHUB_SHA.sh\" '$GITHUB_SHA'"
+
+      - name: Remove runner SSH credentials
+        if: always()
+        shell: bash
+        run: rm -f "$HOME/.ssh/lightsail_key"

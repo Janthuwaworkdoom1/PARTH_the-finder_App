@@ -26,6 +26,16 @@ const PORT = process.env.PORT || 8080;
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Browser password recovery page and its script.
+app.get(['/reset-password', '/reset-password.js'], (req, res) => {
+    res.set({
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    });
+    res.sendFile(path.join(__dirname, 'public', req.path.endsWith('.js') ? 'reset-password.js' : 'reset-password.html'));
+});
 // API Routes
 
 //PUBLIC TOKEN NOT REQUIRED
@@ -63,7 +73,7 @@ db.connect()
         connection.release();
         console.log('✅ Supabase PostgreSQL connected successfully.');
 
-        server.listen(PORT, () => {
+        server.listen(PORT, '0.0.0.0', () => {
             console.log(`🚀 Server running on port ${PORT}`);
 
             // Start socket.io and TCP server

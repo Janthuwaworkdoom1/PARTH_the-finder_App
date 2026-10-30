@@ -1,17 +1,16 @@
 const express = require('express');
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
+const { createMailTransport } = require('../services/mailService');
 const db = require('../config/db'); // Your SQL database connection file
 const router = express.Router();
 require('dotenv').config();
-console.log("Frogot pass load");
+
 
 router.post('/forgot-password', async (req, res) => {
-    console.log("Received forgot-password request");
-    const { email } = req.body;
+    const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
 
-    if (!email) {
-        return res.status(400).json({ message: "Email is required." });
+    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ message: "A valid email address is required." });
     }
 
 
@@ -25,6 +24,9 @@ router.post('/forgot-password', async (req, res) => {
             return res.status(404).json({ message: "Email not found." });
         }
 
+        const baseUrl = new URL(process.env.PUBLIC_BASE_URL);
+        if (!['http:', 'https:'].includes(baseUrl.protocol)) throw new Error('Invalid PUBLIC_BASE_URL');
+
         // 2. Generate Token
         const token = crypto.randomBytes(32).toString('hex');
         const expires = Date.now() + 3600000; // 1 hour from now
@@ -35,23 +37,22 @@ router.post('/forgot-password', async (req, res) => {
             [token, expires, email]
         );
 
-        // 4. Send the Deep Link Email
-        const transporter = nodemailer.createTransport({
-            service: process.env.EMAIL_SERVICE,
-            auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS }
-        });
+        // 4. Send the browser reset link
+        const { transporter, from } = createMailTransport();
 
-const resetUrl = `${process.env.APP_SCHEME || "trackingfrontend"}://ResetPassword?token=${token}`;
+const resetUrl = new URL('/reset-password', baseUrl);
+resetUrl.hash = new URLSearchParams({ token }).toString();
 
 await transporter.sendMail({
-    from: process.env.EMAIL_USER,
+    from,
     to: email,
-    subject: 'Password Reset - GPS Tracker',
+    subject: 'Password Reset - THE PARTH FINDER',
+    text: `Reset your THE PARTH FINDER password: ${resetUrl}\nThis link expires in 1 hour. If you did not request this, ignore this email.`,
     // Use a proper HTML template
     html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
             <h2 style="color: #333;">Password Reset Request</h2>
-            <p style="color: #666;">You requested to reset your password for the GPS Tracker app. Click the button below to continue:</p>
+            <p style="color: #666;">You requested to reset your password for the THE PARTH FINDER app. Click the button below to continue:</p>
 
             <div style="text-align: center; margin: 30px 0;">
                 <a href="${resetUrl}"
@@ -72,8 +73,8 @@ await transporter.sendMail({
         res.json({ success: true, message: "Email sent!" });
 
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: "Database error." });
+        console.error('Password reset email failed:', error.code || 'RESET_EMAIL_FAILED');
+        res.status(500).json({ message: "Unable to send the password reset email. Please try again later." });
     }
 });
 

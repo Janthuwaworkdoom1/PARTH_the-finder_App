@@ -16,7 +16,8 @@ Edit `tracking-backend/.env` (templates are in `.env.example`):
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: Cloudinary Console → API keys. These stay on the backend.
 - `CLOUDINARY_FOLDER=parth/profiles`: uploaded images folder.
 - `JWT_SECRET`: already generated locally. Changing it signs out existing sessions.
-- `EMAIL_SERVICE`, `EMAIL_USER`, `EMAIL_PASS`: email provider/app password for password reset.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`: SMTP connection and credentials for password reset emails.
+- `MAIL_FROM`, `MAIL_FROM_NAME`: verified sender email address and display name.
 - `PORT=8082` is HTTP/Socket.IO; `TCP_PORT=5000` is the tracker TCP listener.
 - `EXPO_ACCESS_TOKEN`: only needed if Expo enhanced push security is enabled.
 
@@ -65,7 +66,7 @@ The existing implementation uses Expo push tokens and the Expo Push Service. An 
 - Backend saves alert history even if push is disabled, sends per-user live events, checks push preferences, validates Expo acceptance tickets, and clears stale device tokens. Expo acceptance is not proof of device delivery; diagnose actual delivery with Expo push receipts/device logs.
 - Overspeed alerts use the same pipeline as device alarm packets, with a one-minute per-connection cooldown.
 
-Password reset deep links use `trackingfrontend://ResetPassword`; custom app-scheme links need a development/production build. An Expo Go URL has a different scheme, so do not use Expo Go as a full email deep-link test.
+Password reset emails open the backend `/reset-password` browser page using `PUBLIC_BASE_URL`. This works independently of Expo Go or installed app deep links.
 
 ## Checks
 
@@ -91,7 +92,7 @@ From the repository root, run:
 node test/live-tracker.simulator.js --plate PNC-1266
 ```
 
-The simulator looks up the registered vehicle IMEI in the backend database, connects to local TCP_PORT (5000), waits for the login ACK, then sends a GPS sample every three seconds. It follows a short loop around Colombo, with simulated speed, ignition and fuel. These samples are written to the real vehicle history. Ctrl+C stops it; `--duration 60` limits it to 60 seconds. Only run one simulator per registered tracker at a time.
+The simulator looks up the registered vehicle IMEI in the backend database, connects to local TCP_PORT (5000), waits for the login ACK, then sends a GPS sample every second. It follows an approximate Colombo-to-Galle coastal route at 20× simulation time, with simulated speed, ignition and fuel, and stops on arrival. Add `--time-scale 1` for real-time travel. These samples are written to the real vehicle history. Ctrl+C stops it; `--duration 60` limits it to 60 seconds. Only run one simulator per registered tracker at a time.
 
 ## Notification testing (Android target)
 
@@ -133,3 +134,9 @@ npx eas-cli@latest build --platform android --profile preview --clear-cache
 Log in, allow notifications, and use Notification Settings → Send test notification.
 Receiving a notification on the device is required to verify delivery.
 
+
+Password recovery emails open the backend `/reset-password` browser page. Set `PUBLIC_BASE_URL` in `tracking-backend/.env` to the backend URL reachable from the email recipient (your PC LAN IP for local phone testing, or the public HTTPS backend URL in production). Restart the backend after changing it. No Expo web server is required.
+
+## Docker deployment
+
+See [tracking-backend/DEPLOY.md](tracking-backend/DEPLOY.md) for image build commands and Render settings. Render supports the HTTP API and Socket.IO but does not expose the raw TCP tracker port publicly; complete physical-device tracking requires a TCP-capable host or gateway. Free Render services also block the SMTP ports used by the current password-reset email sender.

@@ -88,7 +88,7 @@ export default function CustomDrawerContent(props:any) {
         />
 
         <Text style={styles.profileName}>{user?.name} </Text>
-        <Text style={styles.profileEmail}>User : {user?.email} </Text>
+        <Text style={styles.profileEmail}>{user?.email}</Text>
       </View>
 
           {/* The standard list of links defined in app/(app)/_layout.js */}
